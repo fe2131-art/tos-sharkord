@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- PROVISIONAL DRAFT icon, self-made (not the upstream logo):
+       dark blue rounded square, a white shark fin above two waves. -->
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#0f4c81"/>
+  <path d="M32 12c-2 8-6 14-12 18 4 1 8 1 12 0 5-4 8-10 8-18-2 0-5 0-8 0z" fill="#ffffff"/>
+  <path d="M14 42c4-3 8-3 12 0s8 3 12 0 8-3 12 0" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>
+  <path d="M18 50c4-3 8-3 12 0s8 3 12 0" fill="none" stroke="#7fb3d5" stroke-width="3" stroke-linecap="round"/>
+</svg>
