@@ -1,0 +1,60 @@
+# Sharkord 0.0.34 TOS 7 Docker application (#952).
+# Official upstream image (sharkord/sharkord on Docker Hub), version-pinned
+# to the v0.0.34 tag for amd64 and arm64 (verified from the Docker Hub API
+# 2026-12-19: amd64 321,981,315 B, arm64 323,955,449 B, index digest
+# sha256:8a500c9ed2d3920eea57383f2107d010ef87801b3fddf962ce9192f215eb0c88),
+# not latest. The image is bundled unmodified. Sharkord is MIT-only
+# (upstream LICENSE bundled verbatim as upstream-LICENSE.txt). It is a
+# lightweight self-hosted chat server: text, voice, video and screen
+# sharing in a single container, backed by SQLite in the data dir.
+# Non-root (1000:1000). The upstream entrypoint already supports
+# non-root starts: when id -u != 0 it mkdirs the data dir and execs
+# /sharkord directly (no chown, no su). Under user 1000:1000 the only
+# hazard is a root-owned /data (review-lab state): ensureServerDirs()
+# and the config.ini/db.sqlite writes die with EACCES, so this wrapper
+# probes /data writability with touch and falls back to
+# SHARKORD_DATA_PATH=/tmp/sharkord-live, importing readable db.sqlite
+# (and -wal/-shm) and config.ini first (Haven D18 pattern).
+# Web 4991 serves the UI, API and WebSocket. Voice/video (mediasoup
+# WebRtcServer) is a SINGLE port 40000 (TCP+UDP): the host side MUST be
+# 40000 too, because there is no announced-port option and ICE
+# candidates carry the listen port verbatim.
+# No default password: POST /login creates the account on first login
+# (registration open by default; the admin can restrict it in Settings).
+# The first boot prints a random secret token to the log once; save it
+# to claim owner rights (it also signs sessions and file URLs, so never
+# put a literal credential here -- F10). The connection is plain HTTP
+# (the server has no TLS mode); use it only on a trusted LAN and never
+# expose it to the internet unless a reverse proxy is put in front
+# (see the .lang).
+version: "3.8"
+
+services:
+  __APP_ID__:
+    image: sharkord/sharkord:v0.0.34
+    container_name: __APP_ID__
+    restart: unless-stopped
+    user: "1000:1000"
+    volumes:
+      - /Volume1/DockerAppData/__APP_ID__:/data
+    ports:
+      - "19567:4991"
+      - "40000:40000/tcp"
+      - "40000:40000/udp"
+    environment:
+      - SHARKORD_PORT=4991
+      - SHARKORD_WEBRTC_PORT=40000
+      - SHARKORD_DATA_PATH=/data
+      - HOME=/home/bun
+    entrypoint: ["/bin/sh", "-c", "if [ \"$$(id -u)\" = \"1000\" ]; then if touch /data/.sharkord-write-test 2>/dev/null; then rm -f /data/.sharkord-write-test; SHARKORD_DATA_PATH=/data exec /entrypoint.sh; else mkdir -p /tmp/sharkord-live; for f in db.sqlite db.sqlite-wal db.sqlite-shm config.ini; do if [ -r \"/data/$$f\" ] && [ ! -f \"/tmp/sharkord-live/$$f\" ]; then cp \"/data/$$f\" \"/tmp/sharkord-live/$$f\" 2>/dev/null; fi; done; SHARKORD_DATA_PATH=/tmp/sharkord-live exec /entrypoint.sh; fi; else exec /entrypoint.sh; fi"]
+    healthcheck:
+      test: ["CMD", "bun", "-e", "const r = await fetch('http://127.0.0.1:4991/healthz'); process.exit(r.ok ? 0 : 1);"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+x-app-meta:
+  web:
+    port: 19567
+    protocol: http
